@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ManualCity</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/static/icon.png">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='6' y='3' width='20' height='26' rx='3' fill='%23c2410c'/><rect x='10' y='9' width='12' height='2.5' rx='1' fill='white'/><rect x='10' y='14' width='9' height='2.5' rx='1' fill='white'/></svg>">
+<style>
+  :root {
+    --paper: #f6f2ea; --card: #fffdf8; --ink: #1f1b16; --muted: #6f665b; --line: #e3dccf;
+    --accent: #c2410c; --accent-soft: #fbe6d8; --mark: #fde68a; --danger: #b91c1c;
+    --radius: 14px; --shadow: 0 1px 2px rgb(60 40 20 / .06), 0 6px 20px rgb(60 40 20 / .06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #17140f; --card: #221e18; --ink: #f2ece2; --muted: #a89e90; --line: #3a332a;
+            --accent: #fb923c; --accent-soft: #3b2416; --mark: #854d0e; --danger: #f87171;
+            --shadow: 0 1px 2px rgb(0 0 0 / .3); }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { background: var(--paper); min-height: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font: 16px/1.5 ui-sans-serif, -apple-system, "Segoe UI", Inter, system-ui, sans-serif; }
+  a { color: inherit; }
+  header { max-width: 1100px; margin: 0 auto; padding: 32px 24px 8px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
+  .brand img { align-self: center; image-rendering: pixelated; }
+  .brand h1 { font: 700 28px/1 Georgia, "Iowan Old Style", serif; margin: 0; letter-spacing: -.5px; }
+  .brand span { color: var(--muted); font-size: 14px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 8px 24px 64px; }
+  .search { position: relative; margin: 12px 0 24px; }
+  .search input { width: 100%; font-size: 18px; padding: 16px 20px 16px 50px; border-radius: 999px;
+                  border: 1.5px solid var(--line); background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+  .search input:focus { outline: none; border-color: var(--accent); }
+  .search svg { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+  button, .btn { font: inherit; font-size: 14px; font-weight: 600; border-radius: 999px; padding: 9px 16px; cursor: pointer;
+                 border: 1.5px solid var(--line); background: var(--card); color: var(--ink); text-decoration: none; display: inline-flex; gap: 6px; align-items: center; }
+  button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: white; }
+  button.danger { color: var(--danger); }
+  button:disabled { opacity: .6; cursor: wait; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+  .chip { padding: 5px 12px; font-size: 13px; font-weight: 600; }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  h2 { font: 600 13px/1 ui-sans-serif, system-ui, sans-serif; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 28px 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+  .manual { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 16px 14px;
+            box-shadow: var(--shadow); cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; transition: transform .12s, border-color .12s; }
+  .manual:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .manual { padding: 0; overflow: hidden; }
+  .manual .cover { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: top; background: #fff; border-bottom: 1px solid var(--line); display: block; }
+  .manual .body { padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 4px; width: 100%; }
+  .manual .t { font-weight: 650; line-height: 1.3; }
+  .manual .m { color: var(--muted); font-size: 13px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-top: 6px; width: fit-content; }
+  .hits { display: flex; flex-direction: column; gap: 10px; }
+  .hit { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; text-decoration: none; display: block; }
+  .hit:hover { border-color: var(--accent); }
+  .hit .h { display: flex; gap: 10px; align-items: baseline; font-weight: 650; }
+  .hit .p { margin-left: auto; color: var(--accent); font-size: 13px; white-space: nowrap; }
+  .hit .s { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2px; }
+  .empty { text-align: center; padding: 64px 16px; color: var(--muted); }
+  .empty b { display: block; color: var(--ink); font: 600 22px/1.3 Georgia, serif; margin-bottom: 8px; }
+  dialog { border: none; border-radius: 18px; padding: 0; width: min(620px, 94vw); background: var(--card); color: var(--ink); box-shadow: 0 20px 60px rgb(0 0 0 / .25); }
+  dialog::backdrop { background: rgb(20 15 10 / .45); }
+  .dlg { padding: 24px; display: flex; flex-direction: column; gap: 14px; max-height: 88vh; overflow: auto; }
+  .dlg h3 { margin: 0; font: 600 22px/1.2 Georgia, serif; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  input[type=text], input[type=url], textarea { font: inherit; font-size: 15px; padding: 9px 12px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); }
+  input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .drop { border: 2px dashed var(--line); border-radius: var(--radius); padding: 22px; text-align: center; color: var(--muted); cursor: pointer; }
+  .drop.over, .drop:hover { border-color: var(--accent); color: var(--ink); }
+  .drop b { color: var(--ink); }
+  .or { text-align: center; color: var(--muted); font-size: 13px; }
+  .actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+  .actions .left { margin-right: auto; }
+  .error { color: var(--danger); font-size: 14px; min-height: 1em; }
+  .toc { border-top: 1px solid var(--line); padding-top: 10px; font-size: 14px; }
+  .toc a { display: flex; gap: 8px; padding: 3px 0; text-decoration: none; }
+  .toc a:hover { color: var(--accent); }
+  .toc a span:last-child { margin-left: auto; color: var(--muted); }
+  .meta { color: var(--muted); font-size: 14px; }
+  .warn { background: var(--accent-soft); color: var(--accent); padding: 8px 12px; border-radius: 10px; font-size: 14px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 18px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .tabs { display: flex; gap: 6px; background: var(--paper); padding: 4px; border-radius: 999px; width: fit-content; }
+  .tabs button { border: none; background: transparent; padding: 7px 14px; }
+  .tabs button[aria-selected="true"] { background: var(--card); box-shadow: var(--shadow); }
+  .hint { color: var(--muted); font-size: 13px; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .shot { position: relative; border-radius: 10px; overflow: hidden; background: #000; touch-action: none; user-select: none; }
+  .shot img { display: block; width: 100%; pointer-events: none; }
+  .shot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .shot .n { position: absolute; left: 6px; top: 6px; background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 8px; }
+  .shot .x { position: absolute; right: 6px; top: 6px; padding: 2px 8px; font-size: 12px; }
+  .shot .handle { fill: var(--accent); stroke: white; stroke-width: 2; cursor: grab; }
+  .extras { display: flex; flex-direction: column; gap: 6px; }
+  .extras a { display: flex; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; font-size: 14px; font-weight: 600; }
+  .extras a:hover { border-color: var(--accent); }
+  .extras a span:last-child { margin-left: auto; color: var(--muted); font-weight: 400; }
+  select { font: inherit; font-size: 15px; padding: 9px 12px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); }
+  .usage { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; margin: 6px 0 4px; }
+  .usage span { display: block; height: 100%; background: var(--accent); }
+  .acct p { margin: 4px 0 12px; }
+  .acct code { background: var(--paper); padding: 2px 6px; border-radius: 6px; font-size: 14px; word-break: break-all; }
+  footer { max-width: 1100px; margin: 0 auto; padding: 0 24px 32px; color: var(--muted); font-size: 13px; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } header { padding-top: 20px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="/static/icon.png" alt="" width="36" height="36"><h1>ManualCity</h1><span id="count"></span></div>
+  <button id="acctBtn" hidden>Account</button>
+  <button class="primary" id="addBtn">+ Add manual</button>
+</header>
+<main>
+  <div class="search">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Search every page — “descale”, “error E15”, “reset filter”…" autocomplete="off" autofocus>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div id="results"></div>
+</main>
+
+<dialog id="addDlg">
+  <form class="dlg" id="addForm" method="dialog">
+    <h3>Add a manual</h3>
+    <div class="tabs" role="tablist"><button type="button" data-mode="file" aria-selected="true">PDF file</button><button type="button" data-mode="url">Link</button><button type="button" data-mode="scan">Scan paper</button></div>
+    <div data-pane="file"><div class="drop" id="drop"><b>Drop a PDF here</b> or click to choose one</div><input type="file" id="file" accept="application/pdf,.pdf" hidden></div>
+    <div data-pane="url" hidden><label>Direct link to the PDF<input type="url" id="url" placeholder="https://…/manual.pdf"></label></div>
+    <div data-pane="scan" hidden>
+      <div class="drop" id="shotDrop"><b>Take or choose photos</b>, one per page, in order<input type="file" id="shotFile" accept="image/*" multiple hidden></div>
+      <p class="hint">The page is found, straightened and cleaned up, and its text is made searchable. Drag the orange corners if the outline is off.</p>
+      <div class="shots" id="shots"></div>
+    </div>
+    <label>Attach to<select id="a_parent"><option value="">— nothing, this is a manual of its own —</option></select></label>
+    <label>Title<input type="text" id="a_title" placeholder="Dishwasher"></label>
+    <div class="row">
+      <label>Brand<input type="text" id="a_brand" placeholder="Bosch"></label>
+      <label>Model<input type="text" id="a_model" placeholder="SMV4HVX31E"></label>
+    </div>
+    <label>Category<input type="text" id="a_category" list="catList" placeholder="Kitchen"></label>
+    <label>Notes<textarea id="a_notes" rows="2" placeholder="Bought 2024, in the kitchen"></textarea></label>
+    <label>What it shows <span class="hint">— searchable; useful for sheets that are mostly drawings</span><textarea id="a_desc" rows="2" placeholder="Installation drawings: adjusting the feet, removing the plinth"></textarea></label>
+    <div class="error" id="addErr"></div>
+    <div class="actions"><button type="button" value="cancel" id="addCancel">Cancel</button><button class="primary" id="addSave" type="submit">Add</button></div>
+  </form>
+</dialog>
+
+<dialog id="viewDlg">
+  <form class="dlg" id="viewForm" method="dialog"></form>
+</dialog>
+<dialog id="acctDlg">
+  <div class="dlg acct">
+    <h3>Your account</h3>
+    <p id="acctWho"></p>
+    <div class="usage"><span id="acctBar"></span></div>
+    <p class="hint" id="acctUsed"></p>
+    <h3>Connect your AI</h3>
+    <p>Add ManualCity as a connector in Claude, ChatGPT or Gemini with this address, then sign in when it asks:</p>
+    <p><code id="acctMcp"></code></p>
+    <div class="error" id="acctErr"></div>
+    <div class="actions">
+      <button type="button" class="danger" id="acctDelete">Delete account</button>
+      <form method="post" action="/logout" style="margin:0"><button>Sign out</button></form>
+      <button type="button" id="acctClose">Close</button>
+    </div>
+  </div>
+</dialog>
+<datalist id="catList"></datalist>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const snippet = (s) => esc(s).replace(/\[\[/g, "<mark>").replace(/\]\]/g, "</mark>");
+let state = { manuals: [], categories: [], category: "" };
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, opts);
+  if (res.status === 401) { location.href = "/login?next=/"; throw new Error("Sign in first."); }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : `Error ${res.status}`);
+  return body;
+}
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2600); }
+
+async function load() {
+  const data = await api("/api/manuals");
+  state.manuals = data.manuals; state.categories = data.categories;
+  const main = data.manuals.filter((m) => !m.parent_id).length;
+  $("#count").textContent = main ? `${main} manual${main === 1 ? "" : "s"}` : "";
+  $("#catList").innerHTML = data.categories.map((c) => `<option value="${esc(c)}">`).join("");
+  render();
+}
+
+function card(m) {
+  const sub = [m.brand, m.model].filter(Boolean).join(" · ");
+  const extras = state.manuals.filter((e) => e.parent_id === m.id).length;
+  const parent = m.parent_id && state.manuals.find((p) => p.id === m.parent_id);
+  return `<button class="manual" data-id="${m.id}"><img class="cover" loading="lazy" alt="" src="/thumbs/${m.id}.jpg?v=${m.added_at}" onerror="this.remove()"><span class="body"><span class="t">${parent ? `${esc(parent.title)} · ` : ""}${esc(m.title)}</span>
+    <span class="m">${esc(sub) || "&nbsp;"}</span><span class="m">${m.pages} pages${m.scanned ? " · scanned" : ""}</span>
+    ${extras ? `<span class="tag">+ ${extras} extra${extras === 1 ? "" : "s"}</span>` : ""}</span></button>`;
+}
+
+function renderChips() {
+  const cats = state.categories;
+  $("#chips").innerHTML = cats.length < 2 ? "" : ["", ...cats].map((c) =>
+    `<button class="chip" aria-pressed="${state.category === c}" data-cat="${esc(c)}">${esc(c || "All")}</button>`).join("");
+}
+
+async function render() {
+  const q = $("#q").value.trim();
+  renderChips();
+  const out = $("#results");
+  if (!state.manuals.length) {
+    out.innerHTML = `<div class="empty"><b>No manuals yet</b>Add a PDF here, or ask your AI: “add the manual for my dishwasher”.</div>`;
+    return;
+  }
+  if (!q) {
+    const list = state.manuals.filter((m) => !m.parent_id && (!state.category || m.category === state.category));
+    const groups = {};
+    for (const m of list) (groups[m.category || "Uncategorised"] ??= []).push(m);
+    out.innerHTML = Object.entries(groups).map(([c, ms]) => `<h2>${esc(c)}</h2><div class="grid">${ms.map(card).join("")}</div>`).join("");
+    return;
+  }
+  const [hits, named] = await Promise.all([api(`/api/search?q=${encodeURIComponent(q)}`), api(`/api/manuals?q=${encodeURIComponent(q)}`)]);
+  if (q !== $("#q").value.trim()) return;
+  let html = "";
+  if (named.manuals.length) html += `<h2>Manuals</h2><div class="grid">${named.manuals.map(card).join("")}</div>`;
+  html += `<h2>Pages</h2>` + (hits.hits.length ? `<div class="hits">${hits.hits.map((h) =>
+    `<a class="hit" href="/files/${h.manual_id}.pdf#page=${h.page}" target="_blank" rel="noopener"><div class="h">${esc(h.title)}<span class="p">page ${h.page} ↗</span></div><div class="s">${snippet(h.snippet)}</div></a>`).join("")}</div>`
+    : `<div class="empty">Nothing found on any page.</div>`);
+  out.innerHTML = html;
+}
+
+let timer;
+$("#q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(render, 180); });
+$("#chips").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) { state.category = b.dataset.cat; render(); } });
+$("#results").addEventListener("click", (e) => { const c = e.target.closest(".manual"); if (c) openManual(+c.dataset.id); });
+
+// ---- add ----
+let pickedFile = null, mode = "file", shots = [];
+const drop = $("#drop");
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.mode === m));
+  document.querySelectorAll("[data-pane]").forEach((p) => (p.hidden = p.dataset.pane !== m));
+}
+document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
+function pick(f) {
+  if (!f) return;
+  if (f.type.startsWith("image/")) { setMode("scan"); addShots([f]); return; }
+  setMode("file");
+  pickedFile = f;
+  drop.innerHTML = `<b>${esc(f.name)}</b> · ${(f.size / 1048576).toFixed(1)} MB`;
+  if (!$("#a_title").value) $("#a_title").value = f.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ");
+}
+function parentOptions(select, current, exclude) {
+  select.innerHTML = `<option value="">— nothing, this is a manual of its own —</option>` + state.manuals
+    .filter((m) => !m.parent_id && m.id !== exclude)
+    .map((m) => `<option value="${m.id}" ${m.id === current ? "selected" : ""}>${esc(m.title)}${m.brand ? ` (${esc(m.brand)})` : ""}</option>`).join("");
+}
+function openAdd(parentId) {
+  pickedFile = null; shots = []; renderShots(); $("#addForm").reset(); $("#addErr").textContent = ""; setMode("file");
+  drop.innerHTML = `<b>Drop a PDF here</b> or click to choose one`;
+  parentOptions($("#a_parent"), parentId || null);
+  $("#addDlg").showModal();
+}
+$("#addBtn").onclick = () => openAdd();
+$("#addCancel").onclick = () => $("#addDlg").close();
+drop.onclick = () => $("#file").click();
+$("#file").onchange = (e) => pick(e.target.files[0]);
+$("#shotDrop").onclick = () => $("#shotFile").click();
+$("#shotFile").onchange = (e) => { addShots([...e.target.files]); e.target.value = ""; };
+for (const d of [drop, $("#shotDrop")]) {
+  d.ondragover = (e) => { e.preventDefault(); d.classList.add("over"); };
+  d.ondragleave = () => d.classList.remove("over");
+  d.ondrop = (e) => { e.preventDefault(); e.stopPropagation(); d.classList.remove("over"); const fs = [...e.dataTransfer.files];
+    if (fs[0]?.type.startsWith("image/")) { setMode("scan"); addShots(fs); } else pick(fs[0]); };
+}
+document.addEventListener("dragover", (e) => e.preventDefault());
+document.addEventListener("drop", (e) => { e.preventDefault(); const fs = [...e.dataTransfer.files]; if (!fs.length) return;
+  if (!$("#addDlg").open) openAdd();
+  if (fs[0].type.startsWith("image/")) { setMode("scan"); addShots(fs); } else pick(fs[0]); });
+
+async function addShots(files) {
+  for (const f of files.filter((f) => f.type.startsWith("image/"))) {
+    const shot = { file: f, url: URL.createObjectURL(f), corners: null };
+    shots.push(shot); renderShots();
+    const fd = new FormData(); fd.append("photo", f);
+    try { shot.corners = (await api("/api/detect", { method: "POST", body: fd })).corners; } catch { }
+    shot.corners ??= [[0.02, 0.02], [0.98, 0.02], [0.98, 0.98], [0.02, 0.98]];
+    renderShots();
+  }
+}
+function renderShots() {
+  const box = $("#shots");
+  box.innerHTML = shots.map((s, i) => `<div class="shot" data-i="${i}"><img src="${s.url}"><span class="n">${i + 1}</span>
+    <button type="button" class="x" data-rm="${i}">✕</button>${s.corners ? `<svg viewBox="0 0 1000 1000" preserveAspectRatio="none">
+    <polygon points="${s.corners.map(([x, y]) => `${x * 1000},${y * 1000}`).join(" ")}" fill="rgb(194 65 12 / .15)" stroke="#fb923c" stroke-width="6" vector-effect="non-scaling-stroke"/>
+    ${s.corners.map(([x, y], k) => `<ellipse class="handle" data-k="${k}" cx="${x * 1000}" cy="${y * 1000}" rx="45" ry="45"/>`).join("")}</svg>` : ""}</div>`).join("");
+  box.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => { shots.splice(+b.dataset.rm, 1); renderShots(); }));
+  box.querySelectorAll(".shot").forEach((el) => {
+    const s = shots[+el.dataset.i];
+    // keep handles round whatever the photo's aspect ratio
+    el.querySelector("img").onload = (e) => { const r = e.target.naturalWidth / e.target.naturalHeight;
+      el.querySelectorAll(".handle").forEach((h) => h.setAttribute("ry", 45 * r)); };
+    el.querySelectorAll(".handle").forEach((h) => (h.onpointerdown = (e) => {
+      e.preventDefault(); const k = +h.dataset.k;
+      const move = (ev) => { const r = el.getBoundingClientRect();
+        s.corners[k] = [Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height))];
+        h.setAttribute("cx", s.corners[k][0] * 1000); h.setAttribute("cy", s.corners[k][1] * 1000);
+        el.querySelector("polygon").setAttribute("points", s.corners.map(([x, y]) => `${x * 1000},${y * 1000}`).join(" ")); };
+      const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); };
+      addEventListener("pointermove", move); addEventListener("pointerup", up);
+    }));
+  });
+}
+
+$("#a_parent").onchange = () => { const p = state.manuals.find((m) => m.id === +$("#a_parent").value);
+  if (p) for (const k of ["brand", "model", "category"]) if (!$(`#a_${k}`).value) $(`#a_${k}`).value = p[k]; };
+
+$("#addForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const meta = { title: $("#a_title").value, brand: $("#a_brand").value, model: $("#a_model").value, category: $("#a_category").value,
+                 notes: $("#a_notes").value, description: $("#a_desc").value };
+  const parent = $("#a_parent").value, url = $("#url").value.trim();
+  const ready = { file: pickedFile, url, scan: shots.length };
+  if (!ready[mode]) { $("#addErr").textContent = { file: "Choose a PDF.", url: "Give a link to the PDF.", scan: "Add at least one photo." }[mode]; return; }
+  const btn = $("#addSave"); btn.disabled = true; btn.textContent = mode === "scan" ? "Scanning…" : "Adding…"; $("#addErr").textContent = "";
+  try {
+    let m;
+    if (mode === "url") {
+      m = await api("/api/manuals/from-url", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, ...meta, parent_id: parent ? +parent : null }) });
+    } else {
+      const fd = new FormData();
+      if (mode === "file") fd.append("file", pickedFile);
+      else { shots.forEach((s) => fd.append("photos", s.file)); fd.append("corners", JSON.stringify(shots.map((s) => s.corners))); }
+      for (const [k, v] of Object.entries(meta)) fd.append(k, v);
+      if (parent) fd.append("parent_id", parent);
+      m = await api(mode === "file" ? "/api/manuals" : "/api/scans", { method: "POST", body: fd });
+    }
+    $("#addDlg").close(); toast(`Added “${m.title}”`); await load();
+    if (mode === "scan") window.open(`/files/${m.id}.pdf`, "_blank");
+  } catch (err) { $("#addErr").textContent = err.message; }
+  finally { btn.disabled = false; btn.textContent = "Add"; }
+};
+
+// ---- view / edit ----
+async function openManual(id) {
+  const m = await api(`/api/manuals/${id}`);
+  const f = $("#viewForm");
+  const added = new Date(m.added_at * 1000).toLocaleDateString();
+  f.innerHTML = `
+    <h3>${esc(m.title)}</h3>
+    <div class="meta">${m.pages} pages · ${(m.size / 1048576).toFixed(1)} MB · added ${added}${m.source_url ? ` · <a href="${esc(m.source_url)}" target="_blank" rel="noopener">source</a>` : ""}</div>
+    ${m.scanned ? `<div class="warn">This PDF is mostly scanned images, so its text can't be searched.</div>` : ""}
+    <div class="actions" style="justify-content:flex-start"><a class="btn primary" href="/files/${m.id}.pdf" target="_blank" rel="noopener">Open PDF ↗</a></div>
+    <label>Title<input type="text" name="title" value="${esc(m.title)}" required></label>
+    <div class="row"><label>Brand<input type="text" name="brand" value="${esc(m.brand)}"></label>
+      <label>Model<input type="text" name="model" value="${esc(m.model)}"></label></div>
+    <label>Category<input type="text" name="category" list="catList" value="${esc(m.category)}"></label>
+    <label>Notes<textarea name="notes" rows="2">${esc(m.notes)}</textarea></label>
+    <label>What it shows<textarea name="description" rows="2" placeholder="Searchable description, e.g. of drawings">${esc(m.description)}</textarea></label>
+    <label>Attach to<select name="parent_id" id="v_parent"></select></label>
+    ${m.parent_id ? "" : `<div><h2 style="margin:6px 0 8px">Extras</h2><div class="extras">${m.extras.map((x) =>
+      `<a href="/files/${x.id}.pdf" target="_blank" rel="noopener"><span>${esc(x.title)}</span><span>${x.pages} p. ↗</span></a>`).join("")}
+      <button type="button" id="addExtra" style="width:fit-content">+ Add extra (installation sheet, leaflet, scan)</button></div></div>`}
+    ${m.outline.length ? `<div class="toc">${m.outline.map((t) => `<a href="/files/${m.id}.pdf#page=${t.page}" target="_blank" rel="noopener" style="padding-left:${t.depth * 16}px"><span>${esc(t.title)}</span><span>${t.page}</span></a>`).join("")}</div>` : ""}
+    <div class="error" id="viewErr"></div>
+    <div class="actions"><button type="button" class="danger left" id="del">Delete</button>
+      <button type="button" id="close">Close</button><button class="primary" type="submit">Save</button></div>`;
+  f.querySelector("#close").onclick = () => $("#viewDlg").close();
+  const sel = f.querySelector("#v_parent");
+  parentOptions(sel, m.parent_id, m.id);
+  if (m.extras.length) sel.closest("label").hidden = true;
+  f.querySelector("#addExtra")?.addEventListener("click", () => { $("#viewDlg").close(); openAdd(m.id);
+    for (const k of ["brand", "model", "category"]) $(`#a_${k}`).value = m[k]; });
+  f.querySelector("#del").onclick = async (e) => {
+    if (e.target.dataset.sure !== "1") { e.target.dataset.sure = "1"; e.target.textContent = "Click again to delete"; return; }
+    await api(`/api/manuals/${id}`, { method: "DELETE" }); $("#viewDlg").close(); toast("Deleted"); load();
+  };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api(`/api/manuals/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...Object.fromEntries(new FormData(f)), parent_id: +(sel.value || 0) }) });
+      $("#viewDlg").close(); toast("Saved"); load();
+    } catch (err) { f.querySelector("#viewErr").textContent = err.message; }
+  };
+  $("#viewDlg").showModal();
+}
+
+async function loadMe() {
+  const me = await api("/api/me");
+  if (!me.account) return;
+  const mb = (b) => `${(b / 1048576).toFixed(b < 10485760 ? 1 : 0)} MB`;
+  $("#acctBtn").hidden = false;
+  $("#acctWho").textContent = `Signed in with ${me.account.provider === "google" ? "Google" : "GitHub"} as ${me.account.email || me.account.name}.`;
+  $("#acctBar").style.width = `${Math.min(100, (100 * me.used) / me.quota)}%`;
+  $("#acctUsed").textContent = `${mb(me.used)} of ${mb(me.quota)} used`;
+  $("#acctMcp").textContent = `${location.origin}/mcp`;
+  if (!document.querySelector("footer")) document.body.insertAdjacentHTML("beforeend", `<footer><a href="/privacy">Privacy</a> · <a href="${esc(me.repo)}">Source</a></footer>`);
+}
+$("#acctBtn").onclick = () => { $("#acctErr").textContent = ""; $("#acctDelete").textContent = "Delete account"; $("#acctDelete").dataset.armed = ""; $("#acctDlg").showModal(); loadMe(); };
+$("#acctClose").onclick = () => $("#acctDlg").close();
+$("#acctDelete").onclick = async (e) => {
+  const b = e.currentTarget;
+  if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Click again to delete everything"; return; }
+  try { await api("/api/me", { method: "DELETE" }); location.href = "/login"; }
+  catch (err) { $("#acctErr").textContent = err.message; }
+};
+
+load();
+loadMe();
+</script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+[
+  {
+    "question": "My dishwasher stopped and shows E15. What now?",
+    "calls": [
+      {
+        "tool": "search_manuals",
+        "input": {
+          "query": "E15"
+        }
+      },
+      {
+        "tool": "read_manual_pages",
+        "input": {
+          "manual_id": 1,
+          "start_page": 5,
+          "end_page": 5
+        }
+      }
+    ],
+    "answer": "**E15 means there's water in the base tray.**\n\n1. Close the tap.\n2. Unplug the appliance.\n3. Check the supply hose for leaks.\n4. If the hose is dry, call service.\n\n[Dishwasher manual, page 5]({url}/files/1.pdf#page=5)"
+  },
+  {
+    "question": "Can I descale the coffee machine with vinegar?",
+    "calls": [
+      {
+        "tool": "search_manuals",
+        "input": {
+          "query": "descale vinegar"
+        }
+      }
+    ],
+    "answer": "No. The manual says never to use vinegar because it damages the seals. The orange light shows when descaling is due.\n\n[Coffee machine manual, page 4]({url}/files/2.pdf#page=4)"
+  }
+]

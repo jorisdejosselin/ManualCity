@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Chat</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #fff; color: #1d1d1f; font: 18px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif }
+  header { display: flex; align-items: center; padding: 14px 24px; border-bottom: 1px solid #e8e8ea; font-weight: 650 }
+  header span { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 4px 13px 4px 8px; border: 1px solid #e0e0e3; border-radius: 99px; font-size: 14px; font-weight: 500 }
+  header img { width: 20px; height: 20px; image-rendering: pixelated }
+  main { flex: 1; overflow-y: auto; scrollbar-width: none; padding: 26px 0 }
+  main > * { width: 720px; margin: 0 auto 18px }
+  .me { display: flex; justify-content: flex-end }
+  .me b { font-weight: 400; max-width: 560px; padding: 10px 18px; border-radius: 20px; background: #f0f0f3 }
+  .tool { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; color: #6b6b70; font-size: 15px }
+  .tool img { width: 20px; height: 20px; image-rendering: pixelated }
+  .tool i { width: 15px; height: 15px; border: 2px solid #d5d5d9; border-top-color: #c2410c; border-radius: 50% }
+  .tool.done i { border: 0; transform: none !important } .tool.done i::before { content: "✓"; color: #2f7d4f; font: 700 15px/15px sans-serif }
+  .answer p { margin: 0 0 10px } .answer ol, .answer ul { margin: 0 0 10px; padding-left: 26px } .answer li { margin: 3px 0 }
+  .answer a { color: #c2410c; text-underline-offset: 3px } .answer a:hover { background: #fdeee6 }
+  .answer [hidden] { display: none }
+  footer { padding: 0 0 24px } footer div { width: 720px; min-height: 54px; margin: auto; padding: 12px 20px; border: 1px solid #d8d8dc; border-radius: 27px; box-shadow: 0 2px 10px #0000000d }
+  footer div:empty::before { content: "Ask about anything you own…"; color: #9a9aa0 }
+</style>
+<header>Your AI assistant <span><img src="../../app/static/icon.png" alt="">ManualCity connected</span></header>
+<main></main>
+<footer><div id="composer"></div></footer>
+<script>
+  // The window the recording plays chat.json in. The questions, tool calls and answers in it are real.
+  const main = document.querySelector("main"), composer = document.querySelector("#composer");
+  const add = (cls) => { const e = document.createElement("div"); e.className = cls; main.append(e); return e; };
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*(.+?)\*/g, "<em>$1</em>")
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank">$1</a>');
+  let words = [], tool;
+
+  function send() { const b = document.createElement("b"); b.textContent = composer.textContent; add("me").append(b); composer.textContent = ""; }
+  function call(text) {
+    tool = add("tool");
+    tool.innerHTML = `<i></i><img src="../../app/static/icon.png" alt=""><span>${esc(text)}</span>`;
+  }
+  function spin(angle) { tool.firstChild.style.transform = `rotate(${angle}deg)`; }
+  function done() { tool.classList.add("done"); }
+  function answer(markdown) {
+    let html = "", list = "";
+    for (const line of markdown.split("\n")) {
+      const item = line.match(/^\s*(?:(\d+)\.|[-*])\s+(.*)/), kind = item ? (item[1] ? "ol" : "ul") : "";
+      if (!line.trim()) continue;
+      if (kind !== list) { html += (list && `</${list}>`) + (kind && `<${kind}>`); list = kind; }
+      html += item ? `<li>${inline(item[2])}</li>` : `<p>${inline(line)}</p>`;
+    }
+    const box = add("answer");
+    box.innerHTML = html + (list && `</${list}>`);
+    const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), texts = [];
+    while (walk.nextNode()) texts.push(walk.currentNode);
+    words = [];
+    for (const t of texts) t.replaceWith(...t.data.split(/(?<=\s)/).map((w) => {
+      const s = document.createElement("span"); s.textContent = w; s.hidden = true; words.push(s); return s; }));
+    for (const e of box.querySelectorAll("p, li, ol, ul")) e.hidden = true;
+    return words.length;
+  }
+  function reveal(count) {
+    for (const s of words.splice(0, count)) for (let e = s; !e.classList.contains("answer"); e = e.parentElement) e.hidden = false;
+    return words.length;
+  }
+  // Moves part of the way to the newest message; true once it is there.
+  function follow() {
+    const left = main.scrollHeight - main.clientHeight - main.scrollTop;
+    main.scrollTop += Math.ceil(left * 0.25);
+    return left < 1;
+  }
+</script>
