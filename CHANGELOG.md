@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/jorisdejosselin/ManualCity/compare/v0.1.0...v0.1.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* keep the data in a Docker volume, so the quick start also works on Linux ([deb957f](https://github.com/jorisdejosselin/ManualCity/commit/deb957ff6c97b30ac27d159e710393c00d7037a6))
+
 ## 0.1.0 (2026-12-17)
 
 
