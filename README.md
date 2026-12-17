@@ -35,13 +35,15 @@ Or with `docker run`:
 
 <!-- x-release-please-start-version -->
 ```sh
-docker run -d --name manualcity -p 8080:8080 -v "$PWD/data:/data" \
+docker run -d --name manualcity -p 8080:8080 -v manualcity-data:/data \
   -e MANUALS_PASSWORD='choose-a-long-password' -e PUBLIC_URL=http://localhost:8080 \
   ghcr.io/jorisdejosselin/manualcity:0.1.0
 ```
 <!-- x-release-please-end -->
 
 The image runs on linux/amd64 and linux/arm64 (Raspberry Pi 4 and newer).
+
+Everything is kept in the Docker volume `manualcity-data`. To back it up: `docker compose stop`, `docker compose cp manualcity:/data ./backup`, `docker compose start`. To use a folder of your own instead, mount it on `/data` and make it writable for the container's user first: `mkdir data && sudo chown 10001 data`.
 
 ## Connect an AI assistant
 
