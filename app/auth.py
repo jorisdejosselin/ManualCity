@@ -237,9 +237,24 @@ a.btn{{display:block;text-align:center;padding:.7rem;font-size:1rem;background:#
 
 # Umami analytics, served first-party under /stats/ by the gateway. Off unless UMAMI_WEBSITE_ID is set.
 UMAMI_WEBSITE_ID = os.environ.get("UMAMI_WEBSITE_ID", "").strip()
+# Tells people from bots: after a real tap, key press or scroll and 10 seconds on the page, the session gets one
+# property, engaged = yes. What was pressed is never sent. /privacy describes it.
+ENGAGED_JS = """(function () {
+  var acted = false, sent = false;
+  function mark() {
+    if (sent || !acted || performance.now() < 10000 || !window.umami) return;
+    sent = true;
+    window.umami.identify({ engaged: 'yes' });
+  }
+  ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(function (type) {
+    addEventListener(type, function (e) { if (e.isTrusted) { acted = true; mark(); } }, { passive: true });
+  });
+  setTimeout(mark, 10000);
+})();"""
 ANALYTICS_TAG = (f'<script defer src="/stats/s.js" data-website-id="{html.escape(UMAMI_WEBSITE_ID)}"></script>'
-                 if UMAMI_WEBSITE_ID else "")
-PAGE = PAGE.replace("</head>", ANALYTICS_TAG + "</head>", 1)
+                 f"<script>{ENGAGED_JS}</script>" if UMAMI_WEBSITE_ID else "")
+# PAGE is filled in with str.format, so the braces in the script are doubled.
+PAGE = PAGE.replace("</head>", ANALYTICS_TAG.replace("{", "{{").replace("}", "}}") + "</head>", 1)
 
 
 

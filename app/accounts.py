@@ -175,8 +175,10 @@ advertising, no tracking cookies; one cookie keeps you signed in.</p>
 guarantees: keep your own copies of anything important.</p>
 {analytics}<p>Delete your account in the menu and everything is removed at once: manuals, text and sign-ins.</p>
 <p><a href="/">Back</a></p>"""
-ANALYTICS = ("<p>Visits are counted with Umami, on the same server: pages viewed, country, browser and device type. "
-             "It sets no cookies and stores no IP addresses or anything that identifies you.</p>"
+ANALYTICS = ("<p>Visits are counted with Umami, on the same server: pages viewed, country, browser and device type, "
+             "and whether someone interacted with the page (yes or no), to tell people from bots; not what you clicked "
+             "or typed. It sets no cookies and stores no IP addresses. An anonymous code, calculated from your IP "
+             "address and browser, can recognise a return visit within the same calendar month, then changes.</p>"
              if ANALYTICS_TAG else "")
 
 

@@ -147,9 +147,10 @@ def test_analytics_tag_only_with_website_id(monkeypatch):
     monkeypatch.setenv("UMAMI_WEBSITE_ID", "abc-123")
     on = importlib.reload(auth)
     assert 'src="/stats/s.js" data-website-id="abc-123"' in on.PAGE
+    assert "umami.identify({ engaged: 'yes' })" in on.PAGE.format(body="")
     monkeypatch.delenv("UMAMI_WEBSITE_ID")
     off = importlib.reload(auth)
-    assert "/stats/s.js" not in off.PAGE
+    assert "/stats/s.js" not in off.PAGE and "umami" not in off.PAGE
 
 
 def _metric(name: str, **labels: str) -> float:

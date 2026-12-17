@@ -98,7 +98,7 @@ With `ACCOUNTS=on` people sign in with Google or GitHub and each gets a private 
 | `MAX_SIGNUPS_PER_DAY` | `50` | New accounts per 24 hours; returning users always get in. |
 | `MIN_FREE_MB` | `1024` | Uploads stop while the disk has less free space than this. |
 | `TOTAL_MB` | `0` | All libraries together may hold at most this much; `0` for no limit. Set it when the disk is shared. |
-| `UMAMI_WEBSITE_ID` | *(empty)* | Adds the [Umami](https://umami.is) script `/stats/s.js` to every page; your proxy must serve Umami under `/stats/`. `/privacy` then mentions it. |
+| `UMAMI_WEBSITE_ID` | *(empty)* | Adds the [Umami](https://umami.is) script `/stats/s.js` to every page, and marks sessions where someone interacted with `engaged` = `yes`; your proxy must serve Umami under `/stats/`. `/privacy` then mentions it. |
 | `METRICS_PORT` | `0` | Serves Prometheus metrics at `/metrics` on this port, apart from the web server: sign-ups, active accounts (1, 7, 30 days), uploads, searches, MCP tool calls, responses per status class, manuals and bytes stored. Keep the port off the internet; `0` for off. |
 | `REPO_URL` | this repository | The "Source" link on the sign-in page. |
 
