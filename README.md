@@ -161,10 +161,10 @@ When `API_TOKEN` is set, the MCP instructions tell a CLI agent to send it from t
 ## Development
 
 ```sh
-python3.13 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+python3.15 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -q
 # also on Postgres: the URL of a superuser, for whom the tests make and drop databases of their own
-docker run -d --rm --name manualcity-test -e POSTGRES_PASSWORD=test -p 127.0.0.1:5432:5432 postgres:18.6-alpine
+docker run -d --rm --name manualcity-test -e POSTGRES_PASSWORD=test -p 127.0.0.1:5432:5432 postgres:19.0-alpine
 TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:5432/postgres .venv/bin/python -m pytest -q
 DATA_DIR=tmp/data .venv/bin/uvicorn app.main:app --reload --port 8080
 ```
