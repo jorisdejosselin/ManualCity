@@ -1,4 +1,4 @@
-FROM python:3.13.18-slim
+FROM python:3.15.3-slim
 # Tesseract language packs in the image; choose the ones OCR uses at runtime with OCR_LANGS (e.g. nld+eng).
 ARG OCR_PACKAGES="eng nld deu fra spa ita"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DATA_DIR=/data OMP_THREAD_LIMIT=1
