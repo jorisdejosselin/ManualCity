@@ -175,6 +175,13 @@ def pdf_link(manual_id: int, page: int | None = None) -> str:
     return f"{PUBLIC_URL}/files/{manual_id}.pdf" + (f"#page={page}" if page else "")
 
 
+def _download_yourself(url: str) -> str:
+    """What an agent should do when a manufacturer's site will not hand the PDF to this server."""
+    return (f" Many sites refuse automated downloads but work fine in a browser. Do not switch to another "
+            f"language, another model or an unofficial copy instead: give the user this link ({url}) to open "
+            f"and download the PDF themselves, then add it at {PUBLIC_URL} or send the file to you.")
+
+
 async def _check_host(url: str) -> None:
     """Refuse links to the server's own network: loopback, private, link-local and other non-public addresses."""
     parsed = urlparse(url)
@@ -208,7 +215,7 @@ async def download(url: str) -> tuple[bytes, str]:
                 raise ManualError("That link redirects too often.")
             async with aclosing(resp):
                 if resp.status_code >= 400:
-                    raise ManualError(f"The site answered HTTP {resp.status_code} for that link.")
+                    raise ManualError(f"The site answered HTTP {resp.status_code} for that link." + _download_yourself(url))
                 chunks, size = [], 0
                 async for chunk in resp.aiter_bytes():
                     size += len(chunk)
@@ -220,11 +227,12 @@ async def download(url: str) -> tuple[bytes, str]:
                 disposition = resp.headers.get("content-disposition", "")
                 final_url = str(resp.url)
     except httpx.HTTPError as exc:
-        raise ManualError(f"Could not download that link: {exc}") from exc
+        raise ManualError(f"Could not download that link: {exc}." + _download_yourself(url)) from exc
     if not data.lstrip()[:5].startswith(b"%PDF"):
         raise ManualError(
             f"That link did not give a PDF (it gave {ctype or 'something else'}). "
-            "Find the direct link to the PDF file, not the page that shows it.")
+            "Find the direct link to the PDF file, not the page that shows it. If the site only offers it "
+            "after a click, form or sign-in, this server cannot fetch it." + _download_yourself(final_url))
     data = data[data.index(b"%PDF"):]
     match = re.search(r'filename\*?=(?:UTF-8\'\')?"?([^";]+)', disposition)
     name = unquote(match.group(1)) if match else unquote(Path(urlparse(final_url).path).name)
@@ -266,7 +274,8 @@ mcp = MCPServer(
         "To answer a how-to question about something they own, call search_manuals first, then "
         "read_manual_pages around the best hits, and cite the manual and page with its link. "
         "To add a manual, find the official PDF on the manufacturer's site (a direct link to the .pdf, "
-        "not a viewer page), then call add_manual_from_url with a clear title, brand, model and a "
+        "not a viewer page), for the user's exact model and in a language they read (their own or English), "
+        "then call add_manual_from_url with a clear title, brand, model and a "
         "short category such as Kitchen, Laundry, Climate, Electronics, Garden or Tools. "
         "Check list_manuals first so you do not add one twice. "
         "Installation sheets, leaflets and quick guides that belong to a manual are added as its extras: "
@@ -276,7 +285,11 @@ mcp = MCPServer(
         + _upload_hint() +
         "First check whether the manufacturer has the same document online: the original PDF is "
         "always better than a scan. Bosch, Siemens, Neff and Gaggenau sheets carry a 10-digit number "
-        "(e.g. 9000713342) that is often at https://media3.bosch-home.com/Documents/<number>_A.pdf"
+        "(e.g. 9000713342) that is often at https://media3.bosch-home.com/Documents/<number>_A.pdf . "
+        "The user must be able to check every answer against the manual, so never settle for a manual in a "
+        "language they do not read, for a similar model or for a copy from a third-party site. When the "
+        "official PDF exists but cannot be downloaded, give the user its link and ask them to download it "
+        "and add it themselves; that takes them a minute and is worth it."
     ),
     **auth_kwargs,
 )
@@ -384,7 +397,9 @@ def read_manual_pages(manual_id: int, start_page: int, end_page: int | None = No
 async def add_manual_from_url(url: str, title: str, brand: str = "", model: str = "", category: str = "",
                               notes: str = "", parent_id: int | None = None, description: str = "") -> str:
     """Download a manual PDF from a direct link and add it to the collection, with its text indexed for
-    search. The link must return the PDF itself. Category is a short room or kind, e.g. Kitchen.
+    search. The link must return the PDF itself: the manufacturer's original for the user's exact model, in
+    a language the user reads. If the download fails, ask the user to download it themselves rather than
+    adding a different manual. Category is a short room or kind, e.g. Kitchen.
     parent_id makes it an extra of that manual (installation sheet, quick guide); description is
     searchable text about what the document shows, most useful for sheets that are mostly drawings."""
     metrics.MCP_CALLS.labels("add_manual_from_url").inc()
@@ -690,5 +705,35 @@ def index():
     return HTMLResponse(INDEX_HTML)
 
 
-api.mount("/", mcp_app)
+NOT_FOUND_HTML = (STATIC / "404.html").read_bytes()
+
+
+class NotFoundPage:
+    """Browsers get a ManualCity page for unknown paths instead of a bare "Not Found"; API clients keep it."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "GET" or \
+                b"text/html" not in dict(scope["headers"]).get(b"accept", b""):
+            return await self.app(scope, receive, send)
+        replaced = False
+
+        async def wrapped(message):
+            nonlocal replaced
+            if message["type"] == "http.response.start" and message["status"] == 404 and \
+                    dict(message.get("headers", [])).get(b"content-type", b"").startswith(b"text/plain"):
+                replaced = True
+                await send({"type": "http.response.start", "status": 404, "headers": [
+                    (b"content-type", b"text/html; charset=utf-8"),
+                    (b"content-length", str(len(NOT_FOUND_HTML)).encode())]})
+                await send({"type": "http.response.body", "body": NOT_FOUND_HTML})
+            elif not replaced:
+                await send(message)
+
+        await self.app(scope, receive, wrapped)
+
+
+api.mount("/", NotFoundPage(mcp_app))
 app = api

@@ -59,3 +59,30 @@ def test_page_keeps_its_file_inputs(client):
     drop = re.search(r'<div class="drop" id="drop">(.*?)</div>', page).group(1)
     assert "<input" not in drop
     assert page.count('id="file"') == 1
+
+
+def test_unknown_page_gets_a_page_for_browsers(client):
+    r = client.get("/hello", headers={"Accept": "text/html,application/xhtml+xml"})
+    assert r.status_code == 404 and r.headers["content-type"].startswith("text/html")
+    assert "isn't on the shelf" in r.text and "%" not in r.text
+    r = client.get("/hello")
+    assert r.status_code == 404 and r.text == "Not Found"
+    assert client.get("/api/manuals/999", headers={"Accept": "text/html"}).json()["detail"].startswith("There is no manual")
+
+
+def test_blocked_download_asks_the_user_for_the_original(client, monkeypatch):
+    import sys
+    import httpx
+    main = sys.modules["app.main"]
+    real = httpx.AsyncClient
+
+    async def any_host(url):
+        return None
+
+    monkeypatch.setattr(main, "_check_host", any_host)
+    monkeypatch.setattr(main.httpx, "AsyncClient",
+                        lambda **kw: real(transport=httpx.MockTransport(lambda req: httpx.Response(403)), **kw))
+    res = mcp_call(client, "add_manual_from_url", {"url": "https://maker.example/manual-en.pdf", "title": "X"})
+    text = res["content"][0]["text"]
+    assert res["isError"] and "HTTP 403" in text
+    assert "https://maker.example/manual-en.pdf" in text and "Do not switch to another language" in text
