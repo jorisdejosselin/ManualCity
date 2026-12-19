@@ -1,7 +1,7 @@
 # Copy .env.example to .env, set a password, then: docker compose up -d
 services:
   manualcity:
-    image: ghcr.io/jorisdejosselin/manualcity:0.1.1 # x-release-please-version
+    image: ghcr.io/jorisdejosselin/manualcity:0.2.0 # x-release-please-version
     # build: .   # or build it yourself
     restart: unless-stopped
     ports:
