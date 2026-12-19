@@ -20,7 +20,7 @@ jobs:
     steps:
       # Keeps a release pull request up to date; merging it creates the release.
       - id: release
-        uses: googleapis/release-please-action@v5.0.3
+        uses: googleapis/release-please-action@v5.0.4
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
