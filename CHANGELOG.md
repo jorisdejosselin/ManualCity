@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/jorisdejosselin/ManualCity/compare/v0.1.1...v0.2.0) (2026-12-25)
+
+
+### Features
+
+* styled 404 page for browsers and insist on the original manual ([2aa1cdd](https://github.com/jorisdejosselin/ManualCity/commit/2aa1cdd06c4001f4d8cc833b53f5d8edc4eb4307))
+
 ## [0.1.1](https://github.com/jorisdejosselin/ManualCity/compare/v0.1.0...v0.1.1) (2026-12-17)
 
 
