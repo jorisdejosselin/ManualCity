@@ -37,7 +37,7 @@ Or with `docker run`:
 ```sh
 docker run -d --name manualcity -p 8080:8080 -v manualcity-data:/data \
   -e MANUALS_PASSWORD='choose-a-long-password' -e PUBLIC_URL=http://localhost:8080 \
-  ghcr.io/jorisdejosselin/manualcity:0.1.1
+  ghcr.io/jorisdejosselin/manualcity:0.2.0
 ```
 <!-- x-release-please-end -->
 
