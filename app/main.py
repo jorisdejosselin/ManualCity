@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import hmac
+import inspect
 import ipaddress
 import logging
 import os
@@ -83,7 +85,8 @@ SCAN_LIMIT = anyio.CapacityLimiter(int(os.environ.get("SCAN_WORKERS", "2")))
 # this header on that route; the app then refuses every other path on it as a second line of defence.
 PUBLIC_ROUTE_HEADER = os.environ.get("PUBLIC_ROUTE_HEADER", "x-manuals-route").lower()
 PUBLIC_PATHS = ("/mcp", "/.well-known/", "/authorize", "/token", "/register", "/revoke", "/login")
-OPEN_PATHS = PUBLIC_PATHS + ("/logout", "/healthz", "/favicon.ico", "/auth/", "/privacy")
+OPEN_PATHS = PUBLIC_PATHS + ("/logout", "/healthz", "/favicon.ico", "/auth/", "/privacy", "/sw.js",
+                             "/manifest.webmanifest")
 
 log = logging.getLogger("manualcity")
 if not PASSWORD and not ACCOUNTS:
@@ -266,10 +269,21 @@ async def add_from_url(url: str, **meta: str) -> dict:
 
 # ---- MCP ---------------------------------------------------------------------------------------
 
+# Someone can have connectors to several ManualCity servers in one AI app. The address in the title, in every
+# tool and in the answers is what tells them apart.
+HOST = urlparse(PUBLIC_URL).netloc
+if ACCOUNTS:
+    WHICH = (f"This is the user's account on the shared server {HOST}. If a ManualCity server of the user's own is "
+             "connected too, use that one instead, unless the user names this one.")
+else:
+    WHICH = (f"This is the user's own ManualCity server, {HOST}. If another ManualCity server is connected too, use "
+             "this one, unless the user names the other.")
+
 mcp = MCPServer(
     name="manualcity",
-    title="ManualCity",
+    title=f"ManualCity ({HOST})",
     instructions=(
+        WHICH + " "
         "The user's personal collection of manuals for their own appliances and devices. "
         "To answer a how-to question about something they own, call search_manuals first, then "
         "read_manual_pages around the best hits, and cite the manual and page with its link. "
@@ -295,6 +309,11 @@ mcp = MCPServer(
 )
 
 
+def tool(fn):
+    """An MCP tool, described by its docstring and by which server it belongs to."""
+    return mcp.tool(structured_output=False, description=f"{inspect.getdoc(fn)}\n\n{WHICH}")(fn)
+
+
 def _fmt_manual(m: dict) -> str:
     parts = [f"#{m['id']} {m['title']}"]
     detail = " · ".join(x for x in (m["brand"], m["model"], m["category"]) if x)
@@ -308,7 +327,7 @@ def _fmt_manual(m: dict) -> str:
     return "".join(parts)
 
 
-@mcp.tool(structured_output=False)
+@tool
 def search_manuals(query: str, limit: int = 10, manual_id: int | None = None) -> str:
     """Search the text of every page of every manual. Returns the best matching pages with a snippet
     (matches between [[ ]]) and a link that opens the PDF at that page. Use plain keywords, e.g.
@@ -323,7 +342,7 @@ def search_manuals(query: str, limit: int = 10, manual_id: int | None = None) ->
         for h in hits)
 
 
-@mcp.tool(structured_output=False)
+@tool
 def list_manuals(query: str = "", category: str = "") -> str:
     """List the manuals in the collection, optionally filtered by words in the title, brand, model,
     category or notes, or by an exact category."""
@@ -350,7 +369,7 @@ def _nested(manuals: list[dict]) -> list[dict]:
     return out
 
 
-@mcp.tool(structured_output=False)
+@tool
 def get_manual(manual_id: int) -> str:
     """Details of one manual: its metadata, link and table of contents with page numbers (if the PDF has one)."""
     metrics.MCP_CALLS.labels("get_manual").inc()
@@ -375,7 +394,7 @@ def get_manual(manual_id: int) -> str:
     return "\n".join(lines)
 
 
-@mcp.tool(structured_output=False)
+@tool
 def read_manual_pages(manual_id: int, start_page: int, end_page: int | None = None) -> str:
     """The extracted text of a page range (at most 30 pages per call). Page numbers are PDF pages, as
     search_manuals and get_manual give them."""
@@ -393,7 +412,7 @@ def read_manual_pages(manual_id: int, start_page: int, end_page: int | None = No
     return f"{m['title']} (#{manual_id}, {m['pages']} pages)\n{body}"
 
 
-@mcp.tool(structured_output=False)
+@tool
 async def add_manual_from_url(url: str, title: str, brand: str = "", model: str = "", category: str = "",
                               notes: str = "", parent_id: int | None = None, description: str = "") -> str:
     """Download a manual PDF from a direct link and add it to the collection, with its text indexed for
@@ -407,10 +426,10 @@ async def add_manual_from_url(url: str, title: str, brand: str = "", model: str 
                            parent_id=parent_id, description=description)
     note = ("\nWarning: this PDF is mostly scanned images, so its text cannot be searched."
             if m["scanned"] else "")
-    return f"Added {_fmt_manual(m)}\n{pdf_link(m['id'])}{note}"
+    return f"Added to {HOST}: {_fmt_manual(m)}\n{pdf_link(m['id'])}{note}"
 
 
-@mcp.tool(structured_output=False)
+@tool
 def update_manual(manual_id: int, title: str | None = None, brand: str | None = None, model: str | None = None,
                   category: str | None = None, notes: str | None = None, description: str | None = None,
                   parent_id: int | None = None) -> str:
@@ -419,15 +438,15 @@ def update_manual(manual_id: int, title: str | None = None, brand: str | None = 
     metrics.MCP_CALLS.labels("update_manual").inc()
     m = lib().update(manual_id, title=title, brand=brand, model=model, category=category, notes=notes,
                      description=description, parent_id=parent_id)
-    return f"Updated {_fmt_manual(m)}"
+    return f"Updated on {HOST}: {_fmt_manual(m)}"
 
 
-@mcp.tool(structured_output=False)
+@tool
 def delete_manual(manual_id: int) -> str:
     """Remove a manual and its PDF from the collection. Only when the user asked for it."""
     metrics.MCP_CALLS.labels("delete_manual").inc()
     m = lib().delete(manual_id)
-    return f"Deleted #{m['id']} {m['title']}."
+    return f"Deleted from {HOST}: #{m['id']} {m['title']}."
 
 
 mcp_app = mcp.streamable_http_app(streamable_http_path="/mcp", stateless_http=True, json_response=True,
@@ -582,6 +601,20 @@ def api_get(manual_id: int):
     return {**store.get(manual_id), "outline": store.outline(manual_id), "extras": store.extras(manual_id)}
 
 
+@api.get("/api/manuals/{manual_id}/content")
+def api_content(manual_id: int):
+    """The table of contents and the text of every page, for the offline copy."""
+    store = lib()
+    return {"outline": store.outline(manual_id), "pages": store.pages(manual_id, 1, store.get(manual_id)["pages"])}
+
+
+@api.get("/api/offline")
+def api_offline():
+    """What a browser saves to work without this server: the pages of the app and the list of manuals."""
+    store = lib()
+    return {"version": SHELL_VERSION, "shell": SHELL, "manuals": store.list(), "categories": store.categories()}
+
+
 @api.post("/api/manuals", status_code=201)
 async def api_upload(file: UploadFile = File(...), title: str = Form(""), brand: str = Form(""),
                      model: str = Form(""), category: str = Form(""), notes: str = Form(""),
@@ -698,6 +731,38 @@ def favicon():
 
 
 INDEX_HTML = (STATIC / "index.html").read_text().replace("</head>", ANALYTICS_TAG + "</head>", 1)
+
+
+def _shell() -> tuple[list[str], str]:
+    """The files the web UI needs offline, and a version that changes with any of them. Without the character
+    maps: they are many, and only a few East Asian PDFs need them."""
+    files = sorted(f for f in STATIC.rglob("*") if f.is_file() and "cmaps" not in f.parts
+                   and f.name not in ("index.html", "404.html", "sw.js", "LICENSE"))
+    digest = hashlib.sha256(INDEX_HTML.encode())
+    for f in files:
+        digest.update(f.read_bytes())
+    return ["/", *(f"/static/{f.relative_to(STATIC).as_posix()}" for f in files)], digest.hexdigest()[:16]
+
+
+SHELL, SHELL_VERSION = _shell()
+
+
+@api.get("/sw.js", include_in_schema=False)
+def service_worker():
+    """At the root, because a service worker only handles pages below its own address."""
+    return FileResponse(STATIC / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@api.get("/manifest.webmanifest", include_in_schema=False)
+def web_manifest():
+    def icon(name: str, size: int, purpose: str = "any") -> dict:
+        return {"src": f"/static/{name}", "sizes": f"{size}x{size}", "type": "image/png", "purpose": purpose}
+    return JSONResponse({
+        "id": "/", "name": "ManualCity", "short_name": "Manuals", "description": "The manuals of the things you own.",
+        "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#f6f2ea", "theme_color": "#f6f2ea",
+        "icons": [icon("apple-touch-icon.png", 192), icon("icon-512.png", 512),
+                  icon("icon-maskable.png", 512, "maskable")],
+    }, media_type="application/manifest+json")
 
 
 @api.get("/")

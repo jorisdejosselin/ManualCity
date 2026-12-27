@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ManualCity</title>
+<link rel="icon" type="image/png" href="/static/icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#1f1b16">
+<link rel="stylesheet" href="/static/pdfjs/pdf_viewer.css">
+<style>
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: #4a443c; }
+  .bar { position: fixed; inset: 0 0 auto; height: 48px; z-index: 10; box-sizing: border-box; padding: 0 8px; display: flex; align-items: center; gap: 6px;
+         background: #1f1b16; color: #f2ece2; font: 15px/1 ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif; }
+  .bar a, .bar button { color: inherit; background: none; border: 0; border-radius: 8px; font: inherit; text-decoration: none; min-width: 40px; height: 40px;
+         display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+  .bar a:hover, .bar button:hover { background: rgb(255 255 255 / .12); }
+  .bar h1 { font: inherit; font-weight: 600; margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+  .bar input { width: 3.2em; font: inherit; text-align: right; color: inherit; background: rgb(255 255 255 / .1); border: 0; border-radius: 6px; padding: 7px 6px; }
+  #scroll { position: absolute; inset: 48px 0 0; overflow: auto; }
+  #message { position: fixed; inset: 40% 24px auto; text-align: center; color: #f2ece2; font: 16px/1.5 system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <a href="/" aria-label="Back to the library">‹</a>
+  <h1 id="title"></h1>
+  <input id="page" inputmode="numeric" aria-label="Page"><span id="pages"></span>
+  <button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button>
+  <a id="original" aria-label="Open the original PDF" title="Original PDF">↗</a>
+</div>
+<div id="scroll"><div id="viewer" class="pdfViewer"></div></div>
+<div id="message">Opening…</div>
+<script type="module">
+import * as pdfjsLib from "/static/pdfjs/pdf.min.mjs";
+globalThis.pdfjsLib = pdfjsLib; // pdf_viewer.mjs takes it from there
+const { EventBus, PDFLinkService, PDFViewer, LinkTarget } = await import("/static/pdfjs/pdf_viewer.mjs");
+pdfjsLib.GlobalWorkerOptions.workerSrc = "/static/pdfjs/pdf.worker.min.mjs";
+
+const $ = (s) => document.querySelector(s);
+const id = parseInt(new URLSearchParams(location.search).get("id"), 10);
+const pageInLink = () => +(/page=(\d+)/.exec(location.hash)?.[1] || 1);
+$("#original").href = `/files/${id}.pdf?original=1`;
+
+fetch(`/api/manuals/${id}`).then((r) => r.json()).then((m) => { if (m.title) $("#title").textContent = document.title = m.title; }).catch(() => {});
+
+const eventBus = new EventBus();
+const linkService = new PDFLinkService({ eventBus, externalLinkTarget: LinkTarget.BLANK });
+const viewer = new PDFViewer({ container: $("#scroll"), viewer: $("#viewer"), eventBus, linkService });
+linkService.setViewer(viewer);
+
+const show = (n) => { if (n >= 1 && n <= viewer.pagesCount) viewer.currentPageNumber = n; $("#page").value = viewer.currentPageNumber; };
+eventBus.on("pagesinit", () => { viewer.currentScaleValue = "page-width"; $("#pages").textContent = `/ ${viewer.pagesCount}`; show(pageInLink()); });
+eventBus.on("pagechanging", (e) => { $("#page").value = e.pageNumber; history.replaceState(null, "", `#page=${e.pageNumber}`); });
+addEventListener("hashchange", () => show(pageInLink()));
+addEventListener("resize", () => { if (viewer.currentScaleValue === "page-width") viewer.currentScaleValue = "page-width"; });
+$("#page").onchange = (e) => show(parseInt(e.target.value, 10));
+$("#in").onclick = () => viewer.increaseScale();
+$("#out").onclick = () => viewer.decreaseScale();
+
+try {
+  const at = "/static/pdfjs/";
+  const doc = await pdfjsLib.getDocument({ url: `/files/${id}.pdf`, cMapUrl: `${at}cmaps/`, cMapPacked: true,
+    standardFontDataUrl: `${at}standard_fonts/`, wasmUrl: `${at}wasm/`, iccUrl: `${at}iccs/` }).promise;
+  linkService.setDocument(doc);
+  viewer.setDocument(doc);
+  $("#message").hidden = true;
+} catch (err) {
+  console.error(err);
+  $("#message").textContent = "This manual could not be opened. It may not be in the offline copy on this device.";
+}
+</script>
+</body>
+</html>

@@ -15,6 +15,7 @@ Connect it to Claude, ChatGPT or Gemini as an MCP server, then ask "how do I des
 - **Extras:** installation sheets, quick guides and leaflets are kept with the manual they belong to. Sheets that are mostly drawings get a written description, so they can be found too.
 - **Remote MCP server with OAuth sign-in**, so it works as a custom connector in claude.ai, ChatGPT and Gemini, and in CLI agents such as Claude Code.
 - **A web UI** for browsing, searching, uploading and scanning, also from a phone.
+- **Works offline:** install it as an app and keep a copy of your manuals on your phone or laptop, with search and a PDF viewer.
 - One container and one data folder: no database server, no external services. A server for many people can keep its data in [Postgres](#postgres) instead.
 
 ## Quick start
@@ -68,6 +69,14 @@ Tools the assistant gets:
 | `delete_manual` | Remove a manual |
 
 The server also gives the assistant instructions: search before answering, cite the page, look for the manufacturer's original PDF before scanning paper, and check the collection so it does not add a manual twice.
+
+If one AI app is connected to several ManualCity servers, each server gives its address in its title, tools and answers. An AI app keeps the tool descriptions it got when it connected: refresh the connector to see new ones. Disconnect a server you do not use, so the assistant cannot pick it.
+
+## Use it offline
+
+Open the web UI, choose **Offline** and then **Save all manuals**. The browser keeps every PDF and its text on that device and updates the copy whenever you open the library. **Install app** (on an iPhone: Share, Add to Home Screen) puts it among your apps. Browsers only allow this over HTTPS or on localhost.
+
+The copy is used when the server cannot be reached, and also when it answers 403, as with a web UI that is only open to your home network. Links to PDFs from an AI assistant then open from the copy too, at the right page. Adding and changing manuals needs the server. Signing out removes the copy.
 
 ## Configuration
 
@@ -168,6 +177,8 @@ python3.15 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 # also on Postgres: the URL of a superuser, for whom the tests make and drop databases of their own
 docker run -d --rm --name manualcity-test -e POSTGRES_PASSWORD=test -p 127.0.0.1:5432:5432 postgres:19.0-alpine
 TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:5432/postgres .venv/bin/python -m pytest -q
+# the PDF viewer (PDF.js), copied into app/static/pdfjs
+npm ci --omit=optional --ignore-scripts && npm run vendor
 DATA_DIR=tmp/data .venv/bin/uvicorn app.main:app --reload --port 8080
 ```
 
@@ -183,6 +194,7 @@ Scanning needs `tesseract` on the PATH for OCR (`brew install tesseract`, `apt i
 | `app/scan.py` | Page detection and straightening (OpenCV), OCR to PDF (Tesseract) |
 | `app/auth.py` | OAuth provider (dynamic client registration, PKCE, refresh rotation) and web sessions |
 | `app/accounts.py` | Accounts: Google and GitHub sign-in, consent for AI apps, privacy page |
+| `app/static/sw.js`, `offline*.js`, `viewer.html` | The offline copy: service worker, saving, search in the browser, PDF viewer |
 | `app/static/index.html` | The whole web UI |
 
 `docs/demo/record.sh` records the demo above again, from a real run of the app with made-up manuals. The conversation in it is in `docs/demo/chat.json`: real answers that Claude gave through the MCP server, shown in a plain chat window. `docs/demo/record.sh --ask` asks the questions again.

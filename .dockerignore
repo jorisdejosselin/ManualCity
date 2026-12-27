@@ -6,3 +6,5 @@ tmp
 tests
 .git
 .github
+node_modules
+app/static/pdfjs

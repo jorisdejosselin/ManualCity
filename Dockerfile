@@ -1,3 +1,9 @@
+FROM node:26.15.0-slim AS web
+WORKDIR /web
+COPY package.json package-lock.json ./
+COPY scripts ./scripts
+RUN npm ci --omit=optional --ignore-scripts && npm run vendor
+
 FROM python:3.15.3-slim
 # Tesseract language packs in the image; choose the ones OCR uses at runtime with OCR_LANGS (e.g. nld+eng).
 ARG OCR_PACKAGES="eng nld deu fra spa ita"
@@ -9,6 +15,7 @@ RUN apt-get update \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
+COPY --from=web /web/app/static/pdfjs ./app/static/pdfjs
 RUN useradd -u 10001 app && mkdir -p /data && chown app /data
 USER 10001
 VOLUME /data

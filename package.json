@@ -1,0 +1,11 @@
+{
+  "name": "manualcity-web",
+  "private": true,
+  "description": "Browser files that ManualCity serves itself: PDF.js, for reading manuals without a connection.",
+  "scripts": {
+    "vendor": "node scripts/vendor.mjs"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.5.438"
+  }
+}

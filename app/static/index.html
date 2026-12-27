@@ -6,6 +6,9 @@
 <title>ManualCity</title>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" href="/static/icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#f6f2ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17140f" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='6' y='3' width='20' height='26' rx='3' fill='%23c2410c'/><rect x='10' y='9' width='12' height='2.5' rx='1' fill='white'/><rect x='10' y='14' width='9' height='2.5' rx='1' fill='white'/></svg>">
 <style>
@@ -108,15 +111,19 @@
   .acct p { margin: 4px 0 12px; }
   .acct code { background: var(--paper); padding: 2px 6px; border-radius: 6px; font-size: 14px; word-break: break-all; }
   footer { max-width: 1100px; margin: 0 auto; padding: 0 24px 32px; color: var(--muted); font-size: 13px; }
+  .offline-note { max-width: 1052px; margin: 8px auto 0; }
+  body.offline #addBtn, body.offline #viewForm :is([type="submit"], #del, #addExtra) { display: none; }
   @media (max-width: 560px) { .row { grid-template-columns: 1fr; } header { padding-top: 20px; } }
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><img src="/static/icon.png" alt="" width="36" height="36"><h1>ManualCity</h1><span id="count"></span></div>
+  <button id="offBtn" hidden>Offline</button>
   <button id="acctBtn" hidden>Account</button>
   <button class="primary" id="addBtn">+ Add manual</button>
 </header>
+<div class="warn offline-note" id="offNote" hidden></div>
 <main>
   <div class="search">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -171,9 +178,24 @@
     </div>
   </div>
 </dialog>
+<dialog id="offDlg">
+  <div class="dlg acct">
+    <h3>Use it offline</h3>
+    <p>Keep a copy of every manual on this device, so you can search and read them without a connection to the server.</p>
+    <p class="hint" id="offState"></p>
+    <div class="error" id="offErr"></div>
+    <div class="actions">
+      <button type="button" class="danger left" id="offRemove" hidden>Remove copy</button>
+      <button type="button" id="offInstall" hidden>Install app</button>
+      <button type="button" id="offClose">Close</button>
+      <button type="button" class="primary" id="offSave">Save all manuals</button>
+    </div>
+  </div>
+</dialog>
 <datalist id="catList"></datalist>
 <div class="toast" id="toast"></div>
 
+<script src="/static/offline.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -181,8 +203,9 @@ const snippet = (s) => esc(s).replace(/\[\[/g, "<mark>").replace(/\]\]/g, "</mar
 let state = { manuals: [], categories: [], category: "" };
 
 async function api(path, opts = {}) {
-  const res = await fetch(path, opts);
+  const res = await fetch(path, opts).catch(() => { throw new Error("The server cannot be reached."); });
   if (res.status === 401) { location.href = "/login?next=/"; throw new Error("Sign in first."); }
+  if (!opts.method) showOffline(+res.headers.get("X-Offline-Copy"));
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : `Error ${res.status}`);
   return body;
@@ -196,6 +219,7 @@ async function load() {
   $("#count").textContent = main ? `${main} manual${main === 1 ? "" : "s"}` : "";
   $("#catList").innerHTML = data.categories.map((c) => `<option value="${esc(c)}">`).join("");
   render();
+  if (Offline.enabled() && !document.body.classList.contains("offline")) saveOffline(Offline.sync); else offlineState();
 }
 
 function card(m) {
@@ -396,6 +420,39 @@ async function openManual(id) {
   $("#viewDlg").showModal();
 }
 
+// ---- offline copy ----
+const when = (seconds) => new Date(seconds * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+function showOffline(savedAt) {
+  document.body.classList.toggle("offline", !!savedAt);
+  $("#offNote").hidden = !savedAt;
+  if (savedAt) $("#offNote").textContent = `The server cannot be reached. This is the copy on this device from ${when(savedAt)}.`;
+}
+async function offlineState() {
+  const copy = Offline.enabled() && await Offline.library();
+  $("#offBtn").textContent = copy ? "Offline ✓" : "Offline";
+  $("#offRemove").hidden = !Offline.enabled();
+  $("#offSave").textContent = copy ? "Update now" : "Save all manuals";
+  const size = (ms) => `${ms.length} PDF${ms.length === 1 ? "" : "s"}, ${(ms.reduce((n, m) => n + m.size, 0) / 1048576).toFixed(0)} MB`;
+  $("#offState").textContent = copy ? `Saved: ${size(copy.manuals)}, last updated ${when(copy.saved_at)}. It updates by itself when you open this page.`
+    + (copy.missed.length ? ` Could not be saved: ${copy.missed.join(", ")}.` : "") : `${size(state.manuals)} to download.`;
+}
+async function saveOffline(start) {
+  $("#offErr").textContent = ""; $("#offSave").disabled = true;
+  try { await start((done, all) => { $("#offBtn").textContent = $("#offState").textContent = `Saving ${done + 1} of ${all}…`; }); }
+  catch (err) { $("#offErr").textContent = err.message; console.warn("Offline copy not updated:", err); }
+  finally { $("#offSave").disabled = false; await offlineState(); }
+}
+let install = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); install = e; $("#offInstall").hidden = false; });
+addEventListener("appinstalled", () => { $("#offInstall").hidden = true; });
+$("#offInstall").onclick = () => install?.prompt();
+$("#offBtn").onclick = () => { $("#offErr").textContent = ""; if (!$("#offSave").disabled) offlineState(); $("#offDlg").showModal(); };
+$("#offClose").onclick = () => $("#offDlg").close();
+$("#offSave").onclick = () => saveOffline(Offline.turnOn);
+$("#offRemove").onclick = async () => { await Offline.remove(); await offlineState(); toast("Removed from this device"); };
+// The copy belongs to whoever is signed in, so it goes when they sign out.
+$("#acctDlg form").onsubmit = async (e) => { e.preventDefault(); await Offline.remove(); e.target.submit(); };
+
 async function loadMe() {
   const me = await api("/api/me");
   if (!me.account) return;
@@ -412,10 +469,11 @@ $("#acctClose").onclick = () => $("#acctDlg").close();
 $("#acctDelete").onclick = async (e) => {
   const b = e.currentTarget;
   if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Click again to delete everything"; return; }
-  try { await api("/api/me", { method: "DELETE" }); location.href = "/login"; }
+  try { await api("/api/me", { method: "DELETE" }); await Offline.remove(); location.href = "/login"; }
   catch (err) { $("#acctErr").textContent = err.message; }
 };
 
+$("#offBtn").hidden = !Offline.supported;
 load();
 loadMe();
 </script>
